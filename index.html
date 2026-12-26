@@ -9,9 +9,21 @@
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192x192.png">
     <meta name="theme-color" content="#b4472f">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script>
+/* Modo leve (padrão Violino/Piano): automático em aparelho fraco, botão ⚡ ou ?lite=1 */
+window.LITE=(function(){try{
+  var q=new URLSearchParams(location.search).get('lite');
+  if(q==='1')return true; if(q==='0')return false;
+  var saved=localStorage.getItem('orgao-lite');
+  if(saved==='1')return true; if(saved==='0')return false;
+  return (navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);
+}catch(e){return false;}})();
+if(window.LITE)document.documentElement.classList.add('lite');
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <style>
         @import url('https://cdn.jsdelivr.net/fontsource/fonts/inter@5/latin.css');
+        html.lite *,html.lite *::before,html.lite *::after{animation:none!important;transition:none!important;backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important}
 
         /* ===== THEME VARIABLES ===== */
         :root {
@@ -480,6 +492,7 @@
         <button class="tab-btn" id="btnPdf" title="Gerar PDF (acordes, arpejo ou partitura)">📄 <span>PDF</span></button>
         <div class="synth-badge" id="synthBadge"><span class="dot"></span>Carregando…</div>
         <span class="file-name" id="fileName"></span>
+        <button class="theme-btn" id="liteBtn" title="Modo leve (celular fraco)">⚡</button>
         <button class="theme-btn" id="themeBtn" title="Alternar modo claro/escuro">🌙</button>
         <label class="file-label">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -1376,7 +1389,7 @@ async function getOutChain(){
     let head=Tone.getDestination();
     try{
         const limiter=new Tone.Limiter(-1).connect(head); head=limiter;
-        const reverb=new Tone.Reverb({decay:3.4,preDelay:0.02,wet:0.28}).connect(head);
+        if(window.LITE)throw new Error('lite'); const reverb=new Tone.Reverb({decay:3.4,preDelay:0.02,wet:0.28}).connect(head);
         await reverb.generate();
         head=reverb;
     }catch(e){}
@@ -1411,7 +1424,7 @@ function initSampler(){
 
 // ======================== CANVAS RESIZE ========================
 function resizeCanvases(){
-    const dpr=window.devicePixelRatio||1;
+    const dpr=Math.min(window.devicePixelRatio||1,window.LITE?1.5:3);
     const mr=canvasContainer.getBoundingClientRect();
     mainCanvas.width=mr.width*dpr; mainCanvas.height=mr.height*dpr;
     mainCanvas.style.width=mr.width+'px'; mainCanvas.style.height=mr.height+'px';
@@ -1836,8 +1849,10 @@ function seekTo(newTime){
 }
 
 // ======================== ANIMATION (sync via Transport) ========================
+let _liteFrame=0;
 function animate(){
     if(!state.isPlaying) return;
+    if(window.LITE&&(++_liteFrame%2)){ state.animFrameId=requestAnimationFrame(animate); return; }
     // Transport.seconds = time elapsed since Transport.start(), not scaled by speed
     state.currentTime = state.pausedAt + Tone.Transport.seconds * state.speed;
     if(state.currentTime>=state.duration){ stopPlayback(); if(state.preview) setTimeout(()=>openProModal('Fim da prévia grátis. Libere o hino completo com a versão Pro.'),250); return; }
@@ -2465,7 +2480,7 @@ function renderPianoRoll(){
     const wrap=document.getElementById('prWrap');
     const spacer=document.getElementById('prSpacer');
     if(!canvas||!wrap) return;
-    const dpr=window.devicePixelRatio||1;
+    const dpr=Math.min(window.devicePixelRatio||1,window.LITE?1.5:3);
     const {beatW,maxBeat,totalW,totalH}=getPRDimensions();
     // O "spacer" dá o tamanho total (para a rolagem); o canvas só cobre a área visível
     spacer.style.width=totalW+'px'; spacer.style.height=totalH+'px';
@@ -2631,7 +2646,7 @@ const prCanvas=document.getElementById('scoreCanvas');
 
 function getCanvasXY(e){
     const r=prCanvas.getBoundingClientRect();
-    const dpr=window.devicePixelRatio||1;
+    const dpr=Math.min(window.devicePixelRatio||1,window.LITE?1.5:3);
     const clientX=e.touches?e.touches[0].clientX:e.clientX;
     const clientY=e.touches?e.touches[0].clientY:e.clientY;
     // canvas cobre só a área visível → soma a rolagem para obter coordenadas do conteúdo
@@ -4542,6 +4557,12 @@ document.getElementById('dsHide').addEventListener('click',e=>{ e.stopPropagatio
 window.addEventListener('resize',()=>{ const box=document.getElementById('dynScore'); if(!box.hidden&&Math.abs((box.clientWidth-16)-dyn.pw)>8) dynSoon(250); });
 
 document.getElementById('pdfGo').onclick=pdfGenerate;
+
+
+// Modo leve: botão ⚡ guarda a escolha e reinicia
+(function(){var b=document.getElementById('liteBtn');if(!b)return;
+  b.style.opacity=window.LITE?'1':'0.45'; b.title=window.LITE?'Modo leve ligado — tocar para desligar':'Modo leve desligado — tocar para ligar';
+  b.onclick=function(){try{localStorage.setItem('orgao-lite',window.LITE?'0':'1');}catch(e){} location.reload();};})();
 
 // versão Pro removida: tudo liberado
 (function(){

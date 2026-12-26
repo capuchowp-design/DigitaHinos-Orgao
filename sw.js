@@ -1,5 +1,5 @@
 // Mude este número a CADA publicação nova no GitHub (v3 -> v4 -> v5...)
-const CACHE_NAME = 'organum-v4';
+const CACHE_NAME = 'organum-v5';
 const CORE = ['./', './index.html', './manifest.json'];
 const EXTRA = [
   './icon-192x192.png', './icon-512x512.png', './apple-touch-icon.png', './favicon-32x32.png',
@@ -54,6 +54,15 @@ self.addEventListener('fetch', event => {
       fetch(req).then(res => { const c = res.clone(); caches.open(CACHE_NAME).then(ca => ca.put(req, c)); return res; })
                 .catch(() => caches.match(req))
     );
+    return;
+  }
+
+  // Hinos (.mxl): cache primeiro — baixou uma vez, toca offline depois
+  if (url.origin === self.location.origin && /\.mxl$/.test(url.pathname)) {
+    event.respondWith(caches.match(req).then(cached => cached || fetch(req).then(res => {
+      if (res && res.status === 200) { const c = res.clone(); caches.open(CACHE_NAME).then(ca => ca.put(req, c)); }
+      return res;
+    })));
     return;
   }
 
